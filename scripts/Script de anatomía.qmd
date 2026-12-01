@@ -1,0 +1,405 @@
+---
+title: "grupo_06_anatomia"
+author: "grupo_06
+1)Liang Lopez Guardian
+format:
+  html:
+    toc: true
+    toc-title: "Contenido"
+    code-fold: false
+    embed-resources: true
+editor: visual
+---
+
+# Introducción
+
+Este documento desarrolla tres partes de la actividad usando la base **base_datos_anatomia_humana.csv**. La base tiene 30 estructuras anatómicas descritas por 7 variables: código, sistema, estructura anatómica, región general, ubicación anatómica, función principal y tipo de tejido.
+
+a.  **Chi cuadrado – Bondad de ajuste**
+b.  **Documentación de la interpretación de los métodos de regresión**
+c.  **Aplicación de pruebas de bondad de ajuste y de un método de regresión (regresión logística)**
+
+## Paquetes y datos
+
+```{r}
+#| eval: false
+install.packages("ResourceSelection")
+install.packages("pROC")
+```
+
+```{r}
+#| message: false
+library(rio)
+library(here)
+library(ResourceSelection)  # prueba de Hosmer-Lemeshow
+library(pROC)               # curva ROC y AUC
+
+datos <- import(here("data", "base_datos_anatomia_humana.csv"), encoding = "UTF-8")
+```
+
+```{r}
+str(datos)
+```
+
+La base tiene **30 observaciones** (estructuras) y **7 variables**, todas de tipo texto. Para poder aplicar las pruebas, construimos variables nuevas a partir de las originales:
+
+| Variable nueva | Cómo se construye | Tipo |
+|------------------------|------------------------|------------------------|
+| `tejido_compuesto` | "Sí" si el tipo de tejido combina dos o más tejidos (contiene " y "), por ejemplo, "Mucosa y músculo liso" | Categórica binaria |
+| `n_regiones` | Número de regiones que ocupa la estructura (1 o 2), por ejemplo, la aorta ocupa "Tórax y abdomen" = 2 | Numérica discreta |
+| `n_palabras_funcion` | Número de palabras de la descripción de la función principal | Numérica discreta |
+| `region_agrupada` | Región principal (la primera mencionada) agrupada en 4 categorías | Categórica (4 niveles) |
+| `abdominopelvica` | "Sí" si la región principal es abdomen o pelvis | Categórica binaria |
+
+```{r}
+# Variable dependiente: tejido compuesto (el primer nivel es la categoría de referencia)
+datos$tejido_compuesto <- factor(ifelse(grepl(" y ", datos$tipo_de_tejido), "Sí", "No"),
+                                 levels = c("No", "Sí"))
+
+# Variables numéricas derivadas
+datos$n_regiones         <- lengths(strsplit(datos$region_general, " y "))
+datos$n_palabras_funcion <- lengths(strsplit(datos$funcion_principal, " "))
+
+# Región principal = primera región mencionada (ej. "Cuello y tórax" -> "Cuello")
+region_principal <- sub(" y .*", "", datos$region_general)
+
+datos$region_agrupada <- factor(
+  ifelse(region_principal %in% c("Cabeza", "Cuello"), "Cabeza y cuello",
+  ifelse(region_principal == "Tórax", "Tórax",
+  ifelse(region_principal %in% c("Abdomen", "Pelvis"), "Abdomen y pelvis",
+         "Otras"))),
+  levels = c("Cabeza y cuello", "Tórax", "Abdomen y pelvis", "Otras"))
+
+datos$abdominopelvica <- factor(ifelse(datos$region_agrupada == "Abdomen y pelvis", "Sí", "No"),
+                                levels = c("No", "Sí"))
+
+summary(datos[, c("n_regiones", "n_palabras_funcion", "region_agrupada",
+                  "abdominopelvica", "tejido_compuesto")])
+```
+
+La categoría "Otras" agrupa las estructuras de tronco (médula espinal), miembro superior (húmero), miembro inferior (fémur) y todo el cuerpo (piel).
+
+# a. Chi Cuadrado – Bondad de ajuste
+
+La prueba de bondad de ajuste de **Chi cuadrado** compara las frecuencias **observadas (O)** de una variable categórica con las frecuencias **esperadas (E)** que resultan de una distribución teórica o de una proporción de referencia.
+
+$$\chi^2=\sum \frac{(O-E)^2}{E} \qquad gl = k-1$$
+
+donde *k* es el número de categorías. Regla de decisión: si **p \< 0.05** se rechaza H₀. Además, la prueba requiere que **todas las frecuencias esperadas sean ≥ 5**.
+
+## Ejercicio 1: Distribución de las estructuras por región corporal (4 categorías)
+
+### Planteamiento del problema
+
+Las **30 estructuras** de la base se clasificaron según su región principal en cuatro categorías: **Cabeza y cuello, Tórax, Abdomen y pelvis y Otras** (tronco, miembros y todo el cuerpo). Queremos saber si las estructuras se distribuyen de forma **homogénea** entre las cuatro regiones, es decir, **25% en cada categoría**.
+
+### Hipótesis
+
+- **H₀:** La distribución de las estructuras por región se ajusta a 1/4, 1/4, 1/4, 1/4.
+- **H₁:** La distribución de las estructuras por región **no se ajusta** a esas proporciones.
+
+### Frecuencias observadas
+
+```{r}
+tabla_region <- table(datos$region_agrupada)
+tabla_region
+```
+
+La comparación queda así:
+
+| Región           | Observado (O) | Esperado (E) |
+|------------------|---------------|--------------|
+| Cabeza y cuello  | 7             | 7.5          |
+| Tórax            | 8             | 7.5          |
+| Abdomen y pelvis | 11            | 7.5          |
+| Otras            | 4             | 7.5          |
+| **Total**        | **30**        | **30**       |
+
+Frecuencia esperada: 30 × (1/4) = 7.5 para cada categoría. Como todas las esperadas son ≥ 5, se cumple el requisito de la prueba.
+
+### Cálculo del estadístico
+
+$$\chi^2=\frac{(7-7.5)^2}{7.5}+\frac{(8-7.5)^2}{7.5}+\frac{(11-7.5)^2}{7.5}+\frac{(4-7.5)^2}{7.5}$$
+
+- Cabeza y cuello: 0.0333
+- Tórax: 0.0333
+- Abdomen y pelvis: 1.6333
+- Otras: 1.6333
+
+$$\chi^2 = 0.0333+0.0333+1.6333+1.6333 = 3.333$$
+
+### Valor crítico
+
+Con α = 0.05 y gl = 4 − 1 = 3:
+
+```{r}
+qchisq(0.95, df = 3)
+```
+
+El valor crítico es **7.815**. Como 3.333 \< 7.815, el estadístico **no cae en la región de rechazo** de H₀.
+
+### Código en R
+
+```{r}
+observados_reg <- as.vector(tabla_region)
+names(observados_reg) <- names(tabla_region)
+observados_reg
+```
+
+```{r}
+proporciones_reg <- c(1/4, 1/4, 1/4, 1/4)
+
+resultado_reg <- chisq.test(x = observados_reg, p = proporciones_reg)
+resultado_reg
+```
+
+```{r}
+# Frecuencias esperadas
+resultado_reg$expected
+```
+
+### Regla de decisión
+
+Si p \< 0.05, se rechaza H₀. Se obtuvo **p = 0.343**. Como 0.343 \> 0.05, **no se rechaza H₀**.
+
+### Conclusión
+
+Se aplicó una prueba Chi cuadrado de bondad de ajuste para determinar si las 30 estructuras anatómicas se distribuyen de forma homogénea (1/4 por categoría) entre cuatro regiones corporales. Se obtuvo χ² = 3.333, con 3 grados de libertad y p = 0.343. Como p \> 0.05, **no se rechaza la hipótesis nula**: no hay evidencia de que la distribución observada difiera de una distribución homogénea. Aunque abdomen y pelvis concentran más estructuras (11) y "Otras" menos (4), con solo 30 observaciones esa diferencia no alcanza significancia estadística.
+
+## Ejercicio 2: Proporción de estructuras con tejido compuesto (2 categorías)
+
+### Planteamiento del problema
+
+En la base, **12 de 30** estructuras (40%) tienen un tejido compuesto, es decir, formado por dos o más tejidos, como la mucosa y el músculo liso de los órganos huecos. Queremos evaluar si esta proporción difiere de una proporción esperada del **50%** (que la mitad de las estructuras tenga tejido simple y la otra mitad tejido compuesto).
+
+### Hipótesis
+
+- **H₀:** No existe diferencia significativa entre la proporción observada y la esperada (50% / 50%).
+- **H₁:** Existe una diferencia significativa entre la proporción observada y la esperada.
+
+### Frecuencias observadas
+
+```{r}
+table(datos$tejido_compuesto)
+```
+
+| Tejido compuesto | Observado (O) | Esperado (E) |
+|------------------|---------------|--------------|
+| Sí               | 12            | 15           |
+| No               | 18            | 15           |
+| **Total**        | **30**        | **30**       |
+
+### Cálculo del estadístico
+
+$$\chi^2=\frac{(12-15)^2}{15}+\frac{(18-15)^2}{15}=0.6+0.6=1.2$$
+
+Con gl = 2 − 1 = 1, el valor crítico es:
+
+```{r}
+qchisq(0.95, df = 1)
+```
+
+Valor crítico = **3.841**. Como 1.2 \< 3.841, el estadístico **no cae en la región de rechazo**.
+
+### Código en R
+
+```{r}
+resultado_tejido <- chisq.test(x = c(12, 18), p = c(0.50, 0.50))
+resultado_tejido
+```
+
+```{r}
+resultado_tejido$expected
+```
+
+### Regla de decisión
+
+Se obtuvo **p = 0.273**. Como 0.273 \> 0.05, **no se rechaza H₀**.
+
+### Conclusión
+
+Se aplicó una prueba Chi cuadrado de bondad de ajuste para comparar la proporción observada de estructuras con tejido compuesto (40%, n = 30) con una proporción esperada del 50%. Se obtuvo χ² = 1.2, 1 grado de libertad y p = 0.273. Como p \> 0.05, no se rechaza la hipótesis nula: la proporción observada no difiere significativamente de la esperada. La diferencia de 10 puntos porcentuales no es detectable con una muestra tan pequeña (n = 30).
+
+# b. Interpretación de los métodos de regresión
+
+Un modelo de regresión describe cómo cambia una variable **dependiente (Y)** según una o más variables **independientes (X)**. El método que se usa depende del tipo de Y.
+
+## Regresión lineal (Y numérica continua)
+
+$$Y=\beta_0+\beta_1X_1+\dots+\beta_kX_k+\varepsilon$$
+
+En R: `lm(Y ~ X1 + X2, data = datos)` y luego `summary()`.
+
+| Elemento de la salida | Qué significa | Cómo interpretarlo |
+|------------------------|------------------------|------------------------|
+| **Intercepto (β₀)** | Valor promedio de Y cuando todas las X valen 0 (o están en su categoría de referencia) | Solo tiene sentido práctico si X = 0 es un valor posible |
+| **Coeficiente (β₁)** | Cambio promedio en Y por cada aumento de 1 unidad en X, manteniendo las demás variables constantes | Signo positivo: Y aumenta; negativo: Y disminuye |
+| **Valor p del coeficiente** | Prueba H₀: β = 0 (la variable no se asocia con Y) | p \< 0.05: la asociación es estadísticamente significativa |
+| **R²** | Proporción de la variabilidad de Y explicada por el modelo (0 a 1) | Más cercano a 1 = mejor ajuste (es una **medida de bondad de ajuste**) |
+| **R² ajustado** | R² penalizado por el número de variables | Útil para comparar modelos con distinto número de variables |
+| **Prueba F global** | Prueba H₀: todos los β = 0 | p \< 0.05: el modelo en conjunto es útil |
+| **Residuos** | Diferencia entre lo observado y lo predicho | Deben distribuirse de forma aproximadamente normal y con varianza constante |
+
+Supuestos: relación lineal, independencia de las observaciones, normalidad de los residuos (se evalúa con Shapiro-Wilk o un gráfico Q-Q) y homocedasticidad.
+
+Ejemplo anatómico: si tuviéramos el peso corporal y el peso del hígado de varias personas, la regresión lineal estimaría cuántos gramos aumenta en promedio el hígado por cada kilogramo de peso corporal. Nuestra base no tiene variables continuas medidas, por eso no aplicamos este método.
+
+## Regresión logística (Y categórica binaria)
+
+Se usa cuando Y tiene dos categorías (por ejemplo, tejido compuesto sí/no). El modelo estima la probabilidad *p* de que ocurra el evento mediante el logaritmo de los odds:
+
+$$\ln\left(\frac{p}{1-p}\right)=\beta_0+\beta_1X_1+\dots+\beta_kX_k$$
+
+En R: `glm(Y ~ X1 + X2, data = datos, family = binomial)`.
+
+| Elemento de la salida | Qué significa | Cómo interpretarlo |
+|------------------------|------------------------|------------------------|
+| **Coeficiente (β)** | Cambio en el log-odds de que Y sea el evento por cada unidad de X | Se interpreta mejor transformándolo a OR |
+| **Odds Ratio (OR = eᵝ)** | Razón de odds del evento | **OR = 1**: sin asociación; **OR \> 1**: aumenta el odds del evento; **OR \< 1**: lo disminuye |
+| **IC 95% del OR** | Rango plausible del OR | Si **incluye el 1**, la asociación no es significativa |
+| **Valor p (prueba de Wald)** | Prueba H₀: β = 0 (OR = 1) | p \< 0.05: asociación significativa |
+| **Devianza nula y residual** | Equivalente logístico de la suma de cuadrados | La devianza residual debe ser menor que la nula si el modelo aporta |
+| **AIC** | Criterio de información de Akaike | Menor AIC = mejor modelo (solo sirve para comparar modelos) |
+| **Pseudo-R² de McFadden** | Análogo del R² (1 − devianza residual / devianza nula) | Valores de 0.2 a 0.4 ya indican buen ajuste |
+| **Hosmer-Lemeshow** | Bondad de ajuste: compara las probabilidades predichas con las observadas por grupos | H₀: el modelo se ajusta bien. **p \> 0.05 = buen ajuste** (interpretación inversa a otras pruebas) |
+| **AUC (curva ROC)** | Capacidad del modelo para discriminar entre eventos y no eventos | 0.5 = azar; 0.7–0.8 aceptable; \> 0.8 buena |
+
+Ejemplo de lectura de un OR: un OR de 4.3 para "región abdominopélvica" significa que, comparadas con las estructuras de otras regiones, el odds de tener tejido compuesto es 4.3 veces mayor. Un OR de 0.97 significa un odds 3% menor.
+
+## Cuándo usar cada una
+
+| Característica | Regresión lineal | Regresión logística |
+|------------------------|------------------------|------------------------|
+| Variable dependiente | Numérica continua (ej. peso de un órgano) | Categórica binaria (ej. tejido compuesto sí/no) |
+| Resultado principal | Coeficiente β | Odds Ratio |
+| Medida de ajuste | R² | Pseudo-R², Hosmer-Lemeshow, AUC |
+| Función de R | `lm()` | `glm(family = binomial)` |
+
+En nuestra base, la variable de interés (**tejido_compuesto**) es binaria, por lo que el método apropiado es la **regresión logística**.
+
+# c. Aplicación de pruebas de bondad de ajuste y regresión
+
+## c.1 Bondad de ajuste en datos numéricos: Shapiro-Wilk para el número de palabras de la función
+
+Muchas pruebas (t de Student, ANOVA, regresión lineal) asumen normalidad, que se evalúa con Shapiro-Wilk. Aplicamos la prueba a `n_palabras_funcion`, la variable numérica con más valores distintos de nuestra base (de 4 a 12 palabras).
+
+- **H₀:** El número de palabras de la función proviene de una distribución normal.
+- **H₁:** El número de palabras de la función **no** proviene de una distribución normal.
+
+```{r}
+shapiro.test(datos$n_palabras_funcion)
+```
+
+```{r}
+#| fig-width: 8
+#| fig-height: 4
+par(mfrow = c(1, 2))
+hist(datos$n_palabras_funcion, main = "Histograma: palabras de la función",
+     xlab = "N.º de palabras", col = "lightblue")
+qqnorm(datos$n_palabras_funcion, main = "Gráfico Q-Q")
+qqline(datos$n_palabras_funcion, col = "red")
+par(mfrow = c(1, 1))
+```
+
+**Interpretación:** se obtuvo W = 0.939 y p = 0.086. Como p \> 0.05, no se rechaza H₀: podemos asumir que la variable tiene una distribución aproximadamente normal. Sin embargo, con n = 30 Shapiro-Wilk tiene poca potencia, y la variable es discreta (solo números enteros, con muchos valores repetidos, como el 9). Por eso el resultado debe leerse junto con el histograma y el gráfico Q-Q.
+
+## c.2 Bondad de ajuste en datos categóricos: Chi cuadrado
+
+Ya se aplicó en la parte **a**:
+
+| Variable                       | χ²    | gl  | p     | Decisión         |
+|--------------------------------|-------|-----|-------|------------------|
+| Región agrupada (1/4 cada una) | 3.333 | 3   | 0.343 | No se rechaza H₀ |
+| Tejido compuesto (50%)         | 1.200 | 1   | 0.273 | No se rechaza H₀ |
+
+## c.3 Regresión logística
+
+### Planteamiento
+
+Queremos evaluar si el **número de regiones que ocupa la estructura, su ubicación en la región abdominopélvica y el número de palabras de su función** se asocian con que la estructura tenga un **tejido compuesto**.
+
+Desde el punto de vista anatómico, esperamos que las estructuras largas que atraviesan dos regiones (como la aorta, la tráquea o el esófago) y las vísceras huecas del abdomen y la pelvis (estómago, intestinos, vejiga, útero) tengan paredes con varias capas de tejido.
+
+- **Variable dependiente:** tejido_compuesto (Sí = evento; referencia: No)
+- **Variables independientes:** n_regiones, abdominopelvica, n_palabras_funcion
+
+### Hipótesis (para cada coeficiente)
+
+- **H₀:** β = 0 (OR = 1): la variable no se asocia con tener tejido compuesto.
+- **H₁:** β ≠ 0 (OR ≠ 1): la variable sí se asocia.
+
+### Ajuste del modelo
+
+```{r}
+modelo <- glm(tejido_compuesto ~ n_regiones + abdominopelvica + n_palabras_funcion,
+              data = datos, family = binomial)
+summary(modelo)
+```
+
+### Odds Ratios e intervalos de confianza al 95%
+
+```{r}
+or_tabla <- exp(cbind(OR = coef(modelo), confint.default(modelo)))
+round(or_tabla, 3)
+```
+
+### Interpretación de los coeficientes
+
+Categoría de referencia: estructuras fuera de la región abdominopélvica.
+
+| Variable | OR | IC 95% | p | Interpretación |
+|---------------|---------------|---------------|---------------|---------------|
+| N.º de regiones (por cada región adicional) | 12.64 | 0.90 – 178.14 | 0.060 | No significativa, aunque cerca del límite. El odds de tejido compuesto es mucho mayor en estructuras que ocupan dos regiones, pero el IC es muy amplio e incluye el 1 |
+| Región abdominopélvica (Sí) | 4.34 | 0.74 – 25.50 | 0.105 | No significativa. Odds 4.3 veces mayor, pero el IC incluye el 1 |
+| N.º de palabras de la función | 0.97 | 0.63 – 1.49 | 0.875 | No significativa. La longitud de la descripción no se asocia con el tipo de tejido |
+
+Ninguna variable alcanza p \< 0.05, por lo que **no se rechaza H₀** para ninguna. Aun así, `n_regiones` y `abdominopelvica` tienen OR altos y en la dirección esperada anatómicamente. Los intervalos tan amplios se deben al tamaño de muestra: solo 5 estructuras ocupan dos regiones y solo hay 12 eventos (tejido compuesto).
+
+### Bondad de ajuste del modelo
+
+**1) Prueba de razón de verosimilitud (modelo completo vs. modelo nulo)**
+
+```{r}
+modelo_nulo <- glm(tejido_compuesto ~ 1, data = datos, family = binomial)
+anova(modelo_nulo, modelo, test = "Chisq")
+```
+
+**2) Pseudo-R² de McFadden y AIC**
+
+```{r}
+mcfadden <- 1 - (modelo$deviance / modelo$null.deviance)
+mcfadden
+AIC(modelo)
+```
+
+**3) Prueba de Hosmer-Lemeshow**
+
+Usamos **g = 5 grupos** en lugar de 10, porque con solo 30 observaciones y muchas probabilidades predichas repetidas, 10 grupos darían cortes duplicados y la función devolvería un error.
+
+```{r}
+hl <- hoslem.test(as.numeric(datos$tejido_compuesto) - 1, fitted(modelo), g = 5)
+hl
+```
+
+**4) Curva ROC y AUC**
+
+```{r}
+#| fig-width: 5
+#| fig-height: 5
+#| message: false
+roc_obj <- roc(datos$tejido_compuesto, fitted(modelo))
+plot(roc_obj, main = "Curva ROC del modelo logístico")
+auc(roc_obj)
+```
+
+### Interpretación de la bondad de ajuste
+
+- **Razón de verosimilitud:** devianza nula = 40.38 y devianza residual = 33.50. La diferencia (χ² = 6.88, 3 gl) tiene p = 0.076. El modelo con las tres variables **no mejora de forma significativa** al modelo sin predictores, aunque el resultado está cerca del límite.
+- **Pseudo-R² de McFadden:** 0.170. El modelo explica una parte moderada de la variabilidad, cerca del rango que se considera buen ajuste (0.2–0.4).
+- **AIC:** 41.50. Solo sirve para comparar este modelo con otros modelos alternativos.
+- **Hosmer-Lemeshow:** χ² = 1.66, 3 gl, p = `r round(hl$p.value, 3)`. Como p \> 0.05, no hay evidencia de mala calibración: las probabilidades predichas se parecen a las observadas en cada grupo.
+- **AUC:** 0.734, dentro del rango aceptable (0.7–0.8). El modelo distingue razonablemente entre estructuras con tejido compuesto y con tejido simple.
+
+### Conclusión
+
+Se aplicó una regresión logística para evaluar si el número de regiones que ocupa una estructura, su ubicación abdominopélvica y la longitud de la descripción de su función se asocian con tener un tejido compuesto, en 30 estructuras anatómicas. Ningún predictor fue estadísticamente significativo (todos los p \> 0.05). Sin embargo, ocupar dos regiones (OR = 12.6; p = 0.060) y estar en la región abdominopélvica (OR = 4.3; p = 0.105) mostraron una tendencia en la dirección esperada: las estructuras tubulares y las vísceras huecas suelen tener paredes de varias capas. El modelo global no mejoró significativamente al modelo nulo (p = 0.076), pero tuvo una calibración adecuada (Hosmer-Lemeshow p = 0.646), un pseudo-R² de McFadden de 0.17 y un AUC de 0.734. La principal limitación es el tamaño de la muestra: con 12 eventos, lo recomendable sería usar solo uno o dos predictores. Para confirmar estas tendencias se necesitaría ampliar la base de datos.
