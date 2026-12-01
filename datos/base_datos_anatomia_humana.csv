@@ -1,0 +1,31 @@
+﻿codigo,sistema,estructura_anatomica,region_general,ubicacion_anatomica,funcion_principal,tipo_de_tejido
+AN001,Sistema nervioso,Cerebro,Cabeza,Encéfalo,Procesa información sensorial y coordina funciones cognitivas y motoras,Tejido nervioso
+AN002,Sistema nervioso,Cerebelo,Cabeza,Encéfalo,Coordina el equilibrio y la precisión de los movimientos,Tejido nervioso
+AN003,Sistema nervioso,Médula espinal,Tronco,Conducto vertebral,Conduce impulsos nerviosos y participa en reflejos,Tejido nervioso
+AN004,Sistema cardiovascular,Corazón,Tórax,Mediastino,Bombea la sangre hacia la circulación pulmonar y sistémica,Tejido muscular cardíaco
+AN005,Sistema cardiovascular,Aorta,Tórax y abdomen,Mediastino y cavidad abdominal,Distribuye sangre oxigenada desde el ventrículo izquierdo,Tejido conectivo y músculo liso
+AN006,Sistema cardiovascular,Vena cava superior,Tórax,Mediastino,Retorna sangre de la parte superior del cuerpo a la aurícula derecha,Tejido conectivo y músculo liso
+AN007,Sistema respiratorio,Tráquea,Cuello y tórax,Mediastino superior,Conduce el aire hacia los bronquios,Epitelio respiratorio y cartílago
+AN008,Sistema respiratorio,Pulmón derecho,Tórax,Cavidad torácica,Realiza el intercambio gaseoso en los alvéolos,Tejido pulmonar
+AN009,Sistema respiratorio,Pulmón izquierdo,Tórax,Cavidad torácica,Realiza el intercambio gaseoso en los alvéolos,Tejido pulmonar
+AN010,Sistema digestivo,Esófago,Cuello y tórax,Mediastino posterior,Transporta el bolo alimenticio hacia el estómago,Músculo y mucosa
+AN011,Sistema digestivo,Estómago,Abdomen,Epigastrio e hipocondrio izquierdo,Mezcla los alimentos e inicia la digestión de proteínas,Mucosa y músculo liso
+AN012,Sistema digestivo,Hígado,Abdomen,Hipocondrio derecho,Produce bilis y participa en el metabolismo de nutrientes,Tejido glandular
+AN013,Sistema digestivo,Páncreas,Abdomen,Retroperitoneo,Secreta enzimas digestivas y hormonas como insulina y glucagón,Tejido glandular
+AN014,Sistema digestivo,Intestino delgado,Abdomen,Cavidad abdominal,Realiza gran parte de la digestión y absorción de nutrientes,Mucosa y músculo liso
+AN015,Sistema digestivo,Intestino grueso,Abdomen y pelvis,Cavidad abdominal y pelvis,Absorbe agua y forma las heces,Mucosa y músculo liso
+AN016,Sistema urinario,Riñón derecho,Abdomen,Región retroperitoneal derecha,Filtra la sangre y participa en la regulación del equilibrio hídrico,Tejido renal
+AN017,Sistema urinario,Riñón izquierdo,Abdomen,Región retroperitoneal izquierda,Filtra la sangre y participa en la regulación del equilibrio hídrico,Tejido renal
+AN018,Sistema urinario,Vejiga urinaria,Pelvis,Pelvis menor,Almacena temporalmente la orina,Músculo detrusor y mucosa
+AN019,Sistema endocrino,Tiroides,Cuello,Región anterior del cuello,Produce hormonas que regulan el metabolismo,Tejido endocrino
+AN020,Sistema endocrino,Hipófisis,Cabeza,Silla turca del esfenoides,Secreta hormonas que regulan otras glándulas y funciones corporales,Tejido endocrino
+AN021,Sistema musculoesquelético,Fémur,Miembro inferior,Muslo,Soporta peso y participa en la locomoción,Tejido óseo
+AN022,Sistema musculoesquelético,Húmero,Miembro superior,Brazo,Actúa como palanca para los movimientos del miembro superior,Tejido óseo
+AN023,Sistema musculoesquelético,Esternón,Tórax,Pared anterior del tórax,Se articula con las costillas y protege órganos torácicos,Tejido óseo
+AN024,Sistema musculoesquelético,Diafragma,Tórax y abdomen,Base de la cavidad torácica,Principal músculo de la inspiración,Músculo esquelético
+AN025,Sistema tegumentario,Piel,Todo el cuerpo,Superficie corporal,Protege el organismo y participa en la regulación térmica,Epitelio y tejido conectivo
+AN026,Sistema linfático e inmunitario,Bazo,Abdomen,Hipocondrio izquierdo,Filtra la sangre y participa en la respuesta inmunitaria,Tejido linfoide
+AN027,Sistema linfático e inmunitario,Timo,Tórax,Mediastino anterior,Participa en la maduración de linfocitos T,Tejido linfoide
+AN028,Sistema reproductor femenino,Útero,Pelvis,Pelvis menor,Aloja y permite el desarrollo del embrión y feto durante la gestación,Músculo liso y mucosa
+AN029,Sistema reproductor masculino,Próstata,Pelvis,Inferior a la vejiga urinaria,Produce parte del líquido seminal,Tejido glandular y músculo liso
+AN030,Órganos de los sentidos,Ojo,Cabeza,Órbita,Capta estímulos luminosos para la visión,Tejido nervioso y estructuras especializadas
